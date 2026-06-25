@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Make a Call</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .card {
+      background: #fff;
+      width: 100%;
+      max-width: 400px;
+      padding: 32px;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      color: #1a1a2e;
+    }
+    p.sub {
+      margin: 0 0 24px;
+      font-size: 14px;
+      color: #6b7280;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: #667eea; }
+    button {
+      width: 100%;
+      margin-top: 18px;
+      padding: 13px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      background: #667eea;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover:not(:disabled) { background: #5568d3; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+      line-height: 1.5;
+    }
+    .status.ok { display: block; background: #ecfdf5; color: #065f46; }
+    .status.err { display: block; background: #fef2f2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Make a Call</h1>
+    <p class="sub">Enter a phone number to place the call.</p>
+
+    <label for="number">Phone number</label>
+    <input
+      id="number"
+      type="tel"
+      placeholder="+919811039977"
+      value="+919811039977"
+      autocomplete="tel"
+    />
+
+    <button id="callBtn">Call</button>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const ENDPOINT = "https://lillia-lamellose-sympodially.ngrok-free.dev/makecall";
+
+    const input = document.getElementById("number");
+    const btn = document.getElementById("callBtn");
+    const status = document.getElementById("status");
+
+    function showStatus(message, isError) {
+      status.textContent = message;
+      status.className = "status " + (isError ? "err" : "ok");
+    }
+
+    async function makeCall() {
+      const toNumber = input.value.trim();
+      if (!toNumber) {
+        showStatus("Please enter a phone number.", true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Calling…";
+      showStatus("Sending request…", false);
+
+      try {
+        const res = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true",
+          },
+          body: JSON.stringify({ to_number: toNumber }),
+        });
+
+        // Try to parse JSON; fall back to raw text if it isn't JSON.
+        const raw = await res.text();
+        let body = raw;
+        try {
+          body = JSON.stringify(JSON.parse(raw), null, 2);
+        } catch (_) {}
+
+        if (res.ok) {
+          showStatus("✅ Call request sent to " + toNumber + "\n\n" + body, false);
+        } else {
+          showStatus("❌ Request failed (HTTP " + res.status + ")\n\n" + body, true);
+        }
+      } catch (err) {
+        // A "Failed to fetch" here is almost always CORS or the server being down.
+        showStatus(
+          "❌ Network/CORS error: " + err.message +
+          "\n\nCheck that the server is running and CORS is enabled.",
+          true
+        );
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Call";
+      }
+    }
+
+    btn.addEventListener("click", makeCall);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") makeCall();
+    });
+  </script>
+</body>
+</html>
